@@ -1,0 +1,135 @@
+<div class="min-h-screen bg-[#f4f7f6] p-8">
+  
+  @if (datosActuales) {
+    <div class="mb-8 flex flex-col lg:flex-row justify-between items-start lg:items-center bg-white p-6 rounded-xl shadow-sm border border-slate-200 gap-6">
+      
+      <div class="flex-1">
+        <h1 class="text-2xl font-bold text-slate-800">Monitorización de Piscina</h1>
+        <div class="mt-4 flex flex-wrap items-center gap-4">
+          
+          <div class="flex items-center gap-2">
+            <label class="text-xs font-bold text-slate-400 uppercase tracking-wider">Sensor:</label>
+            <select [(ngModel)]="dispositivoSeleccionado" (change)="cambiarDispositivo($event)" class="bg-slate-50 border border-slate-200 text-slate-700 text-sm rounded-lg focus:ring-2 focus:ring-blue-500 block p-2 outline-none cursor-pointer">
+              @for (disp of dispositivos; track disp.device_id) {
+                <option [value]="disp.device_id">{{ disp.device_id }} ({{ disp.connection_state }})</option>
+              }
+            </select>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <label class="text-xs font-bold text-slate-400 uppercase tracking-wider">Rango:</label>
+            <select [(ngModel)]="minutosFiltro" (change)="cambiarFiltroTiempo()" class="bg-slate-50 border border-slate-200 text-slate-700 text-sm rounded-lg focus:ring-2 focus:ring-blue-500 block p-2 outline-none cursor-pointer">
+              <option [value]="60">Última hora</option>
+              <option [value]="360">Últimas 6 horas</option>
+              <option [value]="1440">Últimas 24 horas</option>
+              <option [value]="0">Todo el historial</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-col items-end gap-4 w-full lg:w-auto">
+        
+        <div class="flex gap-2">
+          <button (click)="mostrarAjustes = true" class="px-4 py-2 bg-slate-100 text-slate-600 rounded-lg hover:bg-blue-50 hover:text-blue-600 transition-all font-medium flex items-center gap-2">
+            <span>⚙️</span> Ajustes
+          </button>
+          <button (click)="cerrarSesion()" class="px-4 py-2 bg-red-50 text-red-600 text-sm font-semibold rounded-lg hover:bg-red-100 transition-colors border border-red-100">
+            Cerrar Sesión
+          </button>
+        </div>
+
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-100 w-full lg:w-72">
+          <div class="flex justify-between items-center mb-3">
+            <div class="flex items-center gap-2">
+              <span class="relative flex h-2 w-2">
+                <span [class.bg-emerald-400]="datosActuales.state === 'active'" [class.bg-slate-400]="datosActuales.state !== 'active'" class="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"></span>
+                <span [class.bg-emerald-500]="datosActuales.state === 'active'" [class.bg-slate-500]="datosActuales.state !== 'active'" class="relative inline-flex rounded-full h-2 w-2"></span>
+              </span>
+              <span class="text-[10px] font-bold text-slate-500 uppercase">{{ datosActuales.state }}</span>
+            </div>
+            <div class="flex gap-1">
+              <button (click)="cambiarEstadoDispositivo('active')" [disabled]="enviandoComando || datosActuales.state === 'active'" class="text-[10px] px-2 py-1 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-30">ON</button>
+              <button (click)="cambiarEstadoDispositivo('inactive')" [disabled]="enviandoComando || datosActuales.state === 'inactive'" class="text-[10px] px-2 py-1 bg-slate-400 text-white rounded hover:bg-slate-500 disabled:opacity-30">OFF</button>
+            </div>
+          </div>
+          
+          <div class="flex items-center gap-2 pt-2 border-t border-slate-200">
+            <label class="text-[10px] font-bold text-slate-400 uppercase">Frecuencia (s):</label>
+            <input type="number" [(ngModel)]="intervaloSegundos" min="1" class="w-12 text-[10px] p-1 border rounded bg-white outline-none">
+            <button (click)="cambiarIntervalo()" [disabled]="enviandoComando" class="text-[10px] bg-indigo-600 text-white px-2 py-1 rounded hover:bg-indigo-700">Set</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      
+      <div [class.bg-red-50]="datosActuales.temperature > limites.tempMax || datosActuales.temperature < limites.tempMin" 
+           class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 transition-colors duration-500">
+        <h3 class="text-slate-500 text-sm mb-4">Temperatura</h3>
+        <p [class.text-red-600]="datosActuales.temperature > limites.tempMax || datosActuales.temperature < limites.tempMin" 
+           class="text-3xl font-bold text-slate-800">
+          {{ datosActuales.temperature | number:'1.1-2' }} <span class="text-lg font-normal">°C</span>
+        </p>
+        @if (datosActuales.temperature > limites.tempMax) { <span class="text-[10px] text-red-500 font-bold">⚠️ CRÍTICA: ALTA</span> }
+        @if (datosActuales.temperature < limites.tempMin) { <span class="text-[10px] text-red-500 font-bold">⚠️ CRÍTICA: BAJA</span> }
+      </div>
+
+      <div [class.bg-red-50]="datosActuales.ph > limites.phMax || datosActuales.ph < limites.phMin" 
+           class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 transition-colors duration-500">
+        <h3 class="text-slate-500 text-sm mb-4">Nivel pH</h3>
+        <p [class.text-red-600]="datosActuales.ph > limites.phMax || datosActuales.ph < limites.phMin" 
+           [class.text-emerald-600]="!(datosActuales.ph > limites.phMax || datosActuales.ph < limites.phMin)"
+           class="text-3xl font-bold">
+          {{ datosActuales.ph | number:'1.1-2' }}
+        </p>
+        @if (datosActuales.ph > limites.phMax || datosActuales.ph < limites.phMin) { <span class="text-[10px] text-red-500 font-bold">⚠️ FUERA DE RANGO</span> }
+      </div>
+
+      <div [class.bg-red-50]="datosActuales.humidity > limites.humMax" 
+           class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 transition-colors duration-500">
+        <h3 class="text-slate-500 text-sm mb-4">Humedad</h3>
+        <p [class.text-red-600]="datosActuales.humidity > limites.humMax" 
+           [class.text-blue-600]="datosActuales.humidity <= limites.humMax"
+           class="text-3xl font-bold">
+          {{ datosActuales.humidity | number:'1.0-0' }} <span class="text-lg font-normal">%</span>
+        </p>
+        @if (datosActuales.humidity > limites.humMax) { <span class="text-[10px] text-red-500 font-bold">⚠️ EXCESO HUMEDAD</span> }
+      </div>
+
+      <div [class.bg-red-50]="datosActuales.turbidity > limites.turbMax" 
+           class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 transition-colors duration-500">
+        <h3 class="text-slate-500 text-sm mb-4">Turbidez</h3>
+        <p [class.text-red-600]="datosActuales.turbidity > limites.turbMax" 
+           [class.text-amber-600]="datosActuales.turbidity <= limites.turbMax"
+           class="text-3xl font-bold">
+          {{ datosActuales.turbidity | number:'1.1-2' }} <span class="text-lg font-normal">NTU</span>
+        </p>
+        @if (datosActuales.turbidity > limites.turbMax) { <span class="text-[10px] text-red-500 font-bold">⚠️ AGUA SUCIA</span> }
+      </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-8">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="text-slate-700 font-bold">Evolución de Telemetría</h3>
+        <span class="text-xs text-slate-400 italic">💡 Haz clic en los nombres arriba para filtrar líneas</span>
+      </div>
+      <div echarts [options]="opcionesGrafica" class="h-[400px]"></div>
+    </div>
+
+    @if (mostrarAjustes) {
+      <app-settings-modal 
+        [limites]="limites" 
+        (close)="mostrarAjustes = false" 
+        (save)="limites = $event; mostrarAjustes = false">
+      </app-settings-modal>
+    }
+
+  } @else {
+    <div class="flex flex-col items-center justify-center h-[80vh]">
+      <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-4"></div>
+      <p class="text-slate-600 font-medium">Sincronizando datos con la granja...</p>
+    </div>
+  }
+</div>
